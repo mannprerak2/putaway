@@ -18,4 +18,5 @@ export const deo = writable({
 });
 
 export const dragActive = writable(false);
-export const dragType = writable(""); // "collection", "item", "tab"
+export const dragType = writable(""); // "collection", "item", "tab", "tabGroup"
+export const collectionsReloadTrigger = writable(0);

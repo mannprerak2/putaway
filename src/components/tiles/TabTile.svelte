@@ -11,6 +11,8 @@
     export let onTabTileClose;
     export let onDrop; // dont call directly, set dropline to false before calling
     export let draggable = true;
+    export let allowReorderDrop = true;
+    export let inGroup = false;
     export let groupTitle = "";
     export let groupColor = "";
     export let groupPos = null; // 'single' | 'start' | 'middle' | 'end' | null
@@ -19,12 +21,14 @@
     let dragCounter = 0;
 
     var onDragEnter = (e) => {
+        if (!allowReorderDrop || $dragType !== "tab") return;
         dragCounter++;
         if (dragCounter === 1) {
             dropLine = true;
         }
     };
     var onDragLeave = (e) => {
+        if (!allowReorderDrop || $dragType !== "tab") return;
         dragCounter--;
         if (dragCounter === 0) {
             dropLine = false;
@@ -48,6 +52,7 @@
     };
 
     var handleDrop = (e) => {
+        if (!allowReorderDrop || $dragType !== "tab") return;
         e.preventDefault();
         dragCounter = 0;
         dropLine = false;
@@ -96,6 +101,12 @@
         transform: translateY(-1px);
         box-shadow: 0 4px 10px var(--box-shadow);
         z-index: 2;
+    }
+    .card.in-group {
+        margin: 4px 0;
+    }
+    .card.search-flat {
+        margin: 6px 4px;
     }
     .card.grouped {
         padding-left: 4px;
@@ -185,10 +196,14 @@
 </style>
 
 <div in:fly={{ x: 100, duration: 300 }} out:fade>
-    <div class="drop-indicator-line" class:active={dropLine}></div>
+    {#if allowReorderDrop}
+        <div class="drop-indicator-line" class:active={dropLine}></div>
+    {/if}
     <!-- svelte-ignore a11y-click-events-have-key-events -->
     <div
         class="card"
+        class:in-group={inGroup}
+        class:search-flat={!allowReorderDrop && !inGroup}
         class:dragging={dragging}
         class:drag-active={$dragActive && $dragType === "tab"}
         class:grouped={!!groupColor}

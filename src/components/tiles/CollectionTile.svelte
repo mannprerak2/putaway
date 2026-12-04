@@ -145,10 +145,18 @@
             obj.target[0] == "i" &&
             obj.targetObj.id == collection.id
         ) {
-            saveTabToBookmark(
+            saveTabsToBookmark(
+                [obj.sourceObj],
+                parseInt(obj.target.substring(1))
+            );
+        } else if (
+            obj.source[0] == "g" &&
+            obj.target[0] == "i" &&
+            obj.targetObj.id == collection.id
+        ) {
+            saveTabsToBookmark(
                 obj.sourceObj,
-                parseInt(obj.target.substring(1)),
-                !obj.ctrl
+                parseInt(obj.target.substring(1))
             );
         } else if (
             obj.source[0] == "i" &&
@@ -247,21 +255,23 @@
         }
     };
 
-    function saveTabToBookmark(tab, dropIndex) {
+    async function saveTabsToBookmark(tabs, dropIndex) {
+        if (!Array.isArray(tabs) || tabs.length === 0) return;
         setlastNewTabOperationTimeNow();
-        saveTabHook(tab)
-        chrome.bookmarks.create(
-            {
+        let insertIndex = dropIndex;
+        for (const tab of tabs) {
+            const tabCopy = { ...tab };
+            saveTabHook(tabCopy);
+            const node = await chrome.bookmarks.create({
                 parentId: collection.id,
-                url: tab.url,
-                index: dropIndex,
-                title: tab.title + ":::::" + tab.favIconUrl,
-            },
-            function (node) {
-                items.splice(dropIndex, 0, node);
-                items = items;
-            }
-        );
+                url: tabCopy.url,
+                index: insertIndex,
+                title: tabCopy.title + ":::::" + (tabCopy.favIconUrl || ""),
+            });
+            items.splice(insertIndex, 0, node);
+            insertIndex += 1;
+        }
+        items = items;
     }
 
     // called when an item drops (child components call this)

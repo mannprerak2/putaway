@@ -1,6 +1,8 @@
 <script>
     import { getItemTileWidth, getOpenTabsBarWidth,
-        getReloadBookmarkSectionOnChange, getReloadOpenTabsSectionOnChange } from "../services/hooks.js";
+        getReloadBookmarkSectionOnChange, getReloadOpenTabsSectionOnChange,
+        getDefaultOpenTabsGroupDepth } from "../services/hooks.js";
+    import { formatGroupDepthLabel } from "../services/tabGrouping.js";
     import { onMount } from "svelte";
 
     export let darkTheme;
@@ -47,6 +49,14 @@
         globalSettings.reloadOpenTabsSectionOnChange = reloadOpenTabsSectionOnChange;
         setGlobalSettings(globalSettings);
     }
+
+    const MAX_DEFAULT_GROUP_DEPTH = 8;
+    let defaultGroupDepth = getDefaultOpenTabsGroupDepth();
+    const updateDefaultGroupDepth = (val) => {
+        defaultGroupDepth = val;
+        globalSettings.defaultOpenTabsGroupDepth = val;
+        setGlobalSettings(globalSettings);
+    };
 </script>
 
 <style>
@@ -201,6 +211,51 @@
         box-sizing: border-box;
         transition: width 0.2s ease;
     }
+    .group-stepper-pill {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 8px;
+        border: 1px solid var(--outline-btn-border);
+        background: var(--bg);
+        overflow: hidden;
+    }
+    .stepper-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 30px;
+        color: var(--icon-color);
+        background: transparent;
+        font-size: 0.9rem;
+        font-weight: 600;
+        border: none;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .stepper-btn:hover:not(:disabled) {
+        background: var(--outline-btn-hover);
+        color: var(--txt);
+    }
+    .stepper-btn:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
+    }
+    .stepper-label {
+        width: 78px;
+        padding: 0 6px;
+        box-sizing: border-box;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: var(--txt);
+        white-space: nowrap;
+        border-left: 1px solid var(--collection-separator);
+        border-right: 1px solid var(--collection-separator);
+        line-height: 30px;
+        user-select: none;
+    }
 </style>
 
 <div class="settings-container">
@@ -294,6 +349,60 @@
             </div>
             <div class="preview-box" style="width: 100%; max-width: 300px;">
                 Sidebar Width: {temporaryOpenTabsBarWidth}%
+            </div>
+
+            <hr style="border: 0; border-top: 1px solid var(--collection-separator); margin: 8px 0;" />
+
+            <div class="settings-row">
+                <div class="settings-info">
+                    <h3 class="settings-title">Default Tab Grouping</h3>
+                    <p class="settings-subtitle">Set the initial grouping mode for the Open Tabs sidebar on each new tab.</p>
+                </div>
+                <div class="segmented-control" style="align-items: center;">
+                    <button
+                        type="button"
+                        class="segmented-btn"
+                        class:active={defaultGroupDepth === null}
+                        onclick={() => updateDefaultGroupDepth(null)}
+                    >
+                        None
+                    </button>
+                    <button
+                        type="button"
+                        class="segmented-btn"
+                        class:active={defaultGroupDepth !== null}
+                        onclick={() => {
+                            if (defaultGroupDepth === null) updateDefaultGroupDepth(0);
+                        }}
+                    >
+                        By URL
+                    </button>
+                    {#if defaultGroupDepth !== null}
+                        <div class="group-stepper-pill" role="group" aria-label="Default URL grouping depth">
+                            <button
+                                type="button"
+                                class="stepper-btn"
+                                disabled={defaultGroupDepth <= 0}
+                                onclick={() => updateDefaultGroupDepth(Math.max(0, defaultGroupDepth - 1))}
+                                title="Fewer subpath levels"
+                                aria-label="Decrease default subpath depth"
+                            >
+                                −
+                            </button>
+                            <span class="stepper-label">{formatGroupDepthLabel(defaultGroupDepth)}</span>
+                            <button
+                                type="button"
+                                class="stepper-btn"
+                                disabled={defaultGroupDepth >= MAX_DEFAULT_GROUP_DEPTH}
+                                onclick={() => updateDefaultGroupDepth(Math.min(MAX_DEFAULT_GROUP_DEPTH, defaultGroupDepth + 1))}
+                                title="Include next / subpath level"
+                                aria-label="Increase default subpath depth"
+                            >
+                                +
+                            </button>
+                        </div>
+                    {/if}
+                </div>
             </div>
         </div>
     </div>

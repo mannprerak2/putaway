@@ -1,8 +1,10 @@
 <script>
     import { getContext } from "svelte";
 
+    export let defaultName = "";
+
     var dt = new Date();
-    let collectionName = `Session ${dt.getDate()}-${(
+    let defaultSessionName = `Session ${dt.getDate()}-${(
         dt.getMonth() + 1
     ).toLocaleString("en-US", {
         minimumIntegerDigits: 2,
@@ -18,6 +20,7 @@
             minimumIntegerDigits: 2,
             useGrouping: false,
         })}`;
+    let collectionName = defaultName || defaultSessionName;
     let errorString = "";
 
     const { close } = getContext("simple-modal");
@@ -131,6 +134,6 @@
         {#if errorString}
             <div style="font-size: 0.85rem; color: var(--danger); font-weight: 500;">{errorString}</div>
         {/if}
-        <button class="pointer" onclick={onClickCreate}>Save Session to Collection</button>
+        <button class="pointer" onclick={onClickCreate}>Save to Collection</button>
     </div>
 </main>

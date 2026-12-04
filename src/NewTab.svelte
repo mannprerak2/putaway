@@ -11,7 +11,7 @@
 
   import Fa from "sveltejs-fontawesome";
   import { faTrashAlt } from "@fortawesome/free-solid-svg-icons/faTrashAlt";
-  import { dragActive, dragType, deo } from "./stores/stores.js";
+  import { dragActive, dragType, deo, collectionsReloadTrigger } from "./stores/stores.js";
   import { fly } from "svelte/transition";
 
   let darkTheme = $state(false);
@@ -81,8 +81,18 @@
     }
   });
 
+  let initialCollectionsTrigger = true;
+  const unsubscribeCollectionsReload = collectionsReloadTrigger.subscribe(() => {
+    if (initialCollectionsTrigger) {
+      initialCollectionsTrigger = false;
+      return;
+    }
+    mainAreaReloadKey += 1;
+  });
+
   onDestroy(() => {
     unsubscribeDrag();
+    unsubscribeCollectionsReload();
   });
 
   onMount(async () => {

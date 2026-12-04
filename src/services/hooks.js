@@ -40,6 +40,13 @@ export function getOpenTabsBarWidth() {
     return globalSettings.openTabsBarWidth
 }
 
+export function getDefaultOpenTabsGroupDepth() {
+    if (!globalSettings || globalSettings.defaultOpenTabsGroupDepth === undefined) {
+        return null;
+    }
+    return globalSettings.defaultOpenTabsGroupDepth;
+}
+
 export function getReloadBookmarkSectionOnChange() {
     if (!globalSettings || globalSettings.reloadBookmarkSectionOnChange === undefined) return true;
     return globalSettings.reloadBookmarkSectionOnChange
