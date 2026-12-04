@@ -3,6 +3,7 @@
 
     export let count = 0;
     export let searchQuery = "";
+    export let duplicatesOnly = false;
 
     const { close } = getContext("simple-modal");
 
@@ -74,7 +75,9 @@
 
 <main>
     <div class="modal-title">
-        {#if searchQuery}
+        {#if duplicatesOnly}
+            Are you sure you want to close <strong>{count}</strong> duplicate {count === 1 ? "tab" : "tabs"} (keeping 1 tab per URL)?
+        {:else if searchQuery}
             Are you sure you want to close <strong>{count}</strong> {count === 1 ? "tab" : "tabs"} matching <strong>"{searchQuery}"</strong>?
         {:else}
             Are you sure you want to close all <strong>{count}</strong> open {count === 1 ? "tab" : "tabs"}?

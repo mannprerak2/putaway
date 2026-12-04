@@ -1,7 +1,8 @@
 <script module>
     let persistedSelectedWindowId = null;
-    let persistedGroupDepth = null; // null = ungrouped (default), 0 = host, N >= 1 = host + N path segments
+    let persistedGroupDepth = undefined; // undefined = read default from settings, null = ungrouped, 0+ = depth
     let persistedCollapsedGroups = new Set();
+    let persistedDuplicatesOnly = false;
 </script>
 
 <script>
@@ -10,15 +11,24 @@
     import TabTile from "./tiles/TabTile.svelte";
     import EmptyTabTile from "./tiles/EmptyTabTile.svelte";
     import { deo, dragActive, dragType, collectionsReloadTrigger } from "./../stores/stores.js";
-    import { setlastNewTabOperationTimeNow, saveTabHook } from "../services/hooks.js";
+    import {
+        setlastNewTabOperationTimeNow,
+        saveTabHook,
+        getDefaultOpenTabsGroupDepth,
+    } from "../services/hooks.js";
     import {
         getMaxPathDepth,
         formatGroupDepthLabel,
         groupTabsByDepth,
+        getDuplicateTabStats,
     } from "../services/tabGrouping.js";
     const { open } = getContext("simple-modal");
     import SaveSessionModal from "./modals/SaveSessionModal.svelte";
     import CloseTabsModal from "./modals/CloseTabsModal.svelte";
+
+    if (persistedGroupDepth === undefined) {
+        persistedGroupDepth = getDefaultOpenTabsGroupDepth();
+    }
 
     let allTabs = $state([]);
     let windows = $state([]);
@@ -28,6 +38,7 @@
     let searchOpenTabsText = $state("");
     let groupDepth = $state(persistedGroupDepth);
     let collapsedGroups = $state(new Set(persistedCollapsedGroups));
+    let duplicatesOnly = $state(persistedDuplicatesOnly);
     let draggingGroupKey = $state(null);
 
     const isGroupingEnabled = $derived(groupDepth !== null);
@@ -87,7 +98,7 @@
                     closeTabIds([obj.sourceObj.id]);
                 }
             } else if (obj.target[0] == "t") {
-                if (searchOpenTabsText.trim() !== "" || isGroupingEnabled || !obj.sourceObj) return;
+                if (searchOpenTabsText.trim() !== "" || isGroupingEnabled || duplicatesOnly || !obj.sourceObj) return;
                 const dragIndex = allTabs.findIndex((t) => t.id === obj.sourceObj.id);
                 const dropIndex = parseInt(obj.target.substring(1));
                 if (dragIndex === -1 || Number.isNaN(dropIndex)) return;
@@ -128,7 +139,7 @@
     };
 
     const onDrop = (e, dropIndex) => {
-        if (searchOpenTabsText.trim() !== "" || isGroupingEnabled) return;
+        if (searchOpenTabsText.trim() !== "" || isGroupingEnabled || duplicatesOnly) return;
         e.preventDefault();
         const rawData = e.dataTransfer.getData("text");
         if (!rawData || rawData[0] !== "t") return;
@@ -158,9 +169,25 @@
         collectionsReloadTrigger.update((n) => n + 1);
     };
 
-    const saveSession = () => saveTabsAsCollection(allTabs);
+    const saveFilteredToCollection = () => saveTabsAsCollection(filteredTabs);
     const saveGroup = (group) => saveTabsAsCollection(group.tabs, group.label);
     const closeGroup = (group) => closeTabIds(group.tabs.map((t) => t.id));
+
+    const closeExtraDuplicates = async () => {
+        const extras = duplicateStats.extraIds;
+        if (extras.length === 0) return;
+        if (extras.length === 1) {
+            await closeTabIds(extras);
+            return;
+        }
+        const confirmed = await open(CloseTabsModal, {
+            count: extras.length,
+            duplicatesOnly: true,
+        });
+        if (confirmed) {
+            await closeTabIds(extras);
+        }
+    };
 
     const closeFilteredTabs = async () => {
         const tabsToClose = filteredTabs;
@@ -201,10 +228,33 @@
         return `Window ${index + 1}`;
     };
 
+    const duplicateStats = $derived.by(() => getDuplicateTabStats(allTabs));
+
+    $effect(() => {
+        if (duplicatesOnly && duplicateStats.extraCount === 0) {
+            duplicatesOnly = false;
+            persistedDuplicatesOnly = false;
+        }
+    });
+
+    const toggleDuplicatesOnly = () => {
+        duplicatesOnly = !duplicatesOnly;
+        persistedDuplicatesOnly = duplicatesOnly;
+    };
+
     const filteredTabs = $derived.by(() => {
         const query = searchOpenTabsText.trim().toLowerCase();
-        if (!query) return allTabs;
-        return allTabs.filter((tab) => {
+        let list = allTabs;
+        if (duplicatesOnly) {
+            list = list.filter((tab) => duplicateStats.duplicateIds.has(tab.id));
+            if (!isGroupingEnabled) {
+                list = [...list].sort((a, b) =>
+                    (a.url || a.pendingUrl || "").localeCompare(b.url || b.pendingUrl || "")
+                );
+            }
+        }
+        if (!query) return list;
+        return list.filter((tab) => {
             return (
                 (tab.title && tab.title.toLowerCase().includes(query)) ||
                 (tab.url && tab.url.toLowerCase().includes(query))
@@ -310,6 +360,8 @@
     .sidebar-header {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
+        gap: 6px;
         margin-bottom: 6px;
         padding-bottom: 4px;
         flex-shrink: 0;
@@ -317,10 +369,11 @@
     .title-area {
         display: flex;
         align-items: center;
-        gap: 8px;
+        gap: 6px;
+        flex-wrap: wrap;
     }
     .title {
-        font-size: 1.1rem;
+        font-size: 1.05rem;
         font-weight: 600;
         margin: 0;
         color: var(--txt);
@@ -333,6 +386,25 @@
         padding: 2px 8px;
         border-radius: 12px;
         border: 1px solid var(--outline-btn-border);
+    }
+    .dupes-badge {
+        background-color: rgba(245, 158, 11, 0.14);
+        color: var(--txt);
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 12px;
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        transition: all 0.2s ease;
+    }
+    .dupes-badge:hover {
+        background-color: rgba(245, 158, 11, 0.24);
+        border-color: rgba(245, 158, 11, 0.65);
+    }
+    .dupes-badge.active {
+        background-color: #d97706;
+        color: #ffffff;
+        border-color: #d97706;
     }
     .sidebar-container {
         display: flex;
@@ -675,6 +747,46 @@
         opacity: 0.4;
         cursor: not-allowed;
     }
+    .save-collection-btn {
+        padding: 4px 10px;
+        font-size: 0.76rem;
+        margin-left: auto;
+    }
+    .save-collection-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+        transform: none;
+    }
+    .dupes-banner {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 5px 8px;
+        margin-bottom: 8px;
+        border-radius: 8px;
+        background: var(--tile-bg);
+        border: 1px solid rgba(217, 119, 6, 0.3);
+        font-size: 0.75rem;
+        color: var(--txt);
+        flex-shrink: 0;
+    }
+    .dedupe-btn {
+        padding: 2px 8px;
+        border-radius: 12px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--txt);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        background: rgba(245, 158, 11, 0.14);
+        flex-shrink: 0;
+        transition: all 0.15s ease;
+    }
+    .dedupe-btn:hover {
+        background: #d97706;
+        border-color: #d97706;
+        color: #ffffff;
+    }
 
     /* Sleek White Group Cards */
     .tab-group {
@@ -881,14 +993,28 @@
         <div class="title-area">
             <h2 class="title">Open Tabs</h2>
             <span class="badge">{filteredTabs.length}</span>
+            {#if duplicateStats.extraCount > 0}
+                <button
+                    type="button"
+                    class="dupes-badge pointer"
+                    class:active={duplicatesOnly}
+                    onclick={toggleDuplicatesOnly}
+                    title={duplicatesOnly ? "Show all tabs" : "Filter to duplicate tabs"}
+                >
+                    {duplicateStats.extraCount} {duplicateStats.extraCount === 1 ? "dupe" : "dupes"}
+                </button>
+            {/if}
         </div>
-        <div style="flex-grow: 1;"></div>
         {#if allTabs.length > 0}
             <button
-                class="rounded-button pointer"
-                style="padding: 4px 12px; font-size: 0.8rem;"
-                onclick={saveSession}>
-                Save Session
+                class="rounded-button save-collection-btn pointer"
+                disabled={filteredTabs.length === 0}
+                onclick={saveFilteredToCollection}
+                title={searchOpenTabsText.trim() || duplicatesOnly
+                    ? `Save ${filteredTabs.length} filtered tab${filteredTabs.length === 1 ? "" : "s"} to collection`
+                    : `Save all ${filteredTabs.length} open tab${filteredTabs.length === 1 ? "" : "s"} to collection`}
+            >
+                Save to Collection
             </button>
         {/if}
     </div>
@@ -1017,17 +1143,31 @@
                 class="close-all-btn pointer"
                 disabled={filteredTabs.length === 0}
                 onclick={closeFilteredTabs}
-                title={searchOpenTabsText.trim()
-                    ? `Close ${filteredTabs.length} matching tab${filteredTabs.length === 1 ? "" : "s"}`
+                title={searchOpenTabsText.trim() || duplicatesOnly
+                    ? `Close ${filteredTabs.length} filtered tab${filteredTabs.length === 1 ? "" : "s"}`
                     : `Close all ${filteredTabs.length} open tab${filteredTabs.length === 1 ? "" : "s"}`}
             >
                 <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="18" y1="6" x2="6" y2="18"></line>
                     <line x1="6" y1="6" x2="18" y2="18"></line>
                 </svg>
-                <span>{searchOpenTabsText.trim() ? `Close ${filteredTabs.length}` : "Close All"}</span>
+                <span>{searchOpenTabsText.trim() || duplicatesOnly ? `Close ${filteredTabs.length}` : "Close All"}</span>
             </button>
         </div>
+
+        {#if duplicatesOnly && duplicateStats.extraCount > 0}
+            <div class="dupes-banner">
+                <span>Showing {duplicateStats.duplicateIds.size} duplicate tabs</span>
+                <button
+                    type="button"
+                    class="dedupe-btn pointer"
+                    onclick={closeExtraDuplicates}
+                    title="Close extra duplicate tabs while keeping one per URL"
+                >
+                    Close {duplicateStats.extraCount} {duplicateStats.extraCount === 1 ? "extra" : "extras"}
+                </button>
+            </div>
+        {/if}
     {/if}
 
     <div class="scroll scroll-container">
@@ -1050,12 +1190,12 @@
                     groupColor={getTabGroup(tab) ? getGroupColor(getTabGroup(tab).color) : ""}
                     {groupPos}
                     draggable={true}
-                    allowReorderDrop={!searchOpenTabsText.trim()}
+                    allowReorderDrop={!searchOpenTabsText.trim() && !duplicatesOnly}
                     {onClickTabCard}
                     {onTabTileClose}
                     {onDrop} />
             {/each}
-            {#if !searchOpenTabsText.trim()}
+            {#if !searchOpenTabsText.trim() && !duplicatesOnly}
                 <EmptyTabTile index={allTabs.length} {onDrop} />
             {/if}
         {:else}

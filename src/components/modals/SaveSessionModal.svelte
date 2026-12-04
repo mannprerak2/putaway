@@ -134,6 +134,6 @@
         {#if errorString}
             <div style="font-size: 0.85rem; color: var(--danger); font-weight: 500;">{errorString}</div>
         {/if}
-        <button class="pointer" onclick={onClickCreate}>Save Session to Collection</button>
+        <button class="pointer" onclick={onClickCreate}>Save to Collection</button>
     </div>
 </main>

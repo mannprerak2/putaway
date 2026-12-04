@@ -106,3 +106,51 @@ export function groupTabsByDepth(tabs, depth) {
 
     return Array.from(groupMap.values());
 }
+
+/**
+ * Normalize a tab URL for duplicate detection (keeps query/pathname, strips trailing bare '#').
+ */
+function normalizeUrlForDuplicates(tab) {
+    const raw = (tab?.url || tab?.pendingUrl || "").trim();
+    if (!raw) return "";
+    return raw.endsWith("#") ? raw.slice(0, -1) : raw;
+}
+
+/**
+ * Compute duplicate tab statistics across open tabs.
+ * Keeps the active tab (or first occurrence) per URL and marks remaining tabs as extras.
+ */
+export function getDuplicateTabStats(tabs) {
+    const byUrl = new Map();
+    for (const tab of tabs || []) {
+        const key = normalizeUrlForDuplicates(tab);
+        if (!key) continue;
+        let list = byUrl.get(key);
+        if (!list) {
+            list = [];
+            byUrl.set(key, list);
+        }
+        list.push(tab);
+    }
+
+    const duplicateIds = new Set();
+    const extraIds = [];
+
+    for (const list of byUrl.values()) {
+        if (list.length < 2) continue;
+        const keepTab = list.find((t) => t.active) || list[0];
+        for (const tab of list) {
+            duplicateIds.add(tab.id);
+            if (tab.id !== keepTab.id) {
+                extraIds.push(tab.id);
+            }
+        }
+    }
+
+    return {
+        duplicateIds,
+        extraIds,
+        extraCount: extraIds.length,
+    };
+}
+
