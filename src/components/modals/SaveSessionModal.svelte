@@ -1,8 +1,10 @@
 <script>
     import { getContext } from "svelte";
 
+    export let defaultName = "";
+
     var dt = new Date();
-    let collectionName = `Session ${dt.getDate()}-${(
+    let defaultSessionName = `Session ${dt.getDate()}-${(
         dt.getMonth() + 1
     ).toLocaleString("en-US", {
         minimumIntegerDigits: 2,
@@ -18,6 +20,7 @@
             minimumIntegerDigits: 2,
             useGrouping: false,
         })}`;
+    let collectionName = defaultName || defaultSessionName;
     let errorString = "";
 
     const { close } = getContext("simple-modal");

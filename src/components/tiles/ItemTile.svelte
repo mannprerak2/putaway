@@ -267,7 +267,7 @@
         class="item"
         class:dragging={dragging}
         class:menu-open={showMenu}
-        class:drag-active={$dragActive && ($dragType === "item" || $dragType === "tab")}
+        class:drag-active={$dragActive && ($dragType === "item" || $dragType === "tab" || $dragType === "tabGroup")}
         style="background-color: {item.title.split(":::::")[2] || 'var(--tile-bg)'}; width: {tileWidth}em"
         draggable="true"
         out:fade
